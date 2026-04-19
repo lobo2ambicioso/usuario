@@ -1,13 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller } from '@nestjs/common';
+import { MessagePattern } from '@nestjs/microservices';
 
-@Controller('health')
+@Controller()
 export class HealthController {
-
-  @Get()
-  getHealth(): HealthResponse {
-    return {
-      success: true,
-      message: 'Server is running'
+    @MessagePattern({ cmd: 'health_check' })
+    getHealth(): HealthResponse {
+        return {
+            success: true,
+            message: 'Server is running',
+        };
     }
-  }
 }

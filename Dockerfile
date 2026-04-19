@@ -1,22 +1,12 @@
-FROM node:22-alpine3.22 AS base
+FROM node:24-alpine3.23 AS dev
 
-ENV DIR /app
-WORKDIR $DIR
-ARG NPM_TOKEN
+WORKDIR /app
 
-FROM base AS dev
+COPY package*.json ./
 
-ENV NODE_ENV=develop
-
-RUN npm install -g pnpm@10.15.0
-COPY package.json pnpm-lock.yaml ./
-
-RUN echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > ".npmrc" && \
-  pnpm install --frozen-lockfile && \
-  rm -f .npmrc
+RUN npm ci 
 
 COPY tsconfig*.json .
-COPY .swcrc .
 COPY nest-cli.json .
 COPY src src
 
@@ -24,34 +14,29 @@ EXPOSE $PORT
 EXPOSE 9229
 CMD [ "node", "--run", "dev" ]
 
+FROM node:24-alpine3.23 AS build
 
-FROM base AS build
+WORKDIR /app
 
-ENV NODE_ENV=build
+COPY package*.json ./
 
-RUN npm install -g pnpm@10.15.0
-COPY package.json pnpm-lock.yaml ./
-
-RUN echo "//registry.npmjs.org/:_authToken=$NPM_TOKEN" > ".npmrc" && \
-  pnpm install --frozen-lockfile && \
-  rm -f .npmrc
+RUN npm ci
 
 COPY tsconfig*.json .
-COPY .swcrc .
 COPY nest-cli.json .
 COPY src src
 
-RUN pnpm run build
-RUN pnpm prune --prod
+RUN npm run build
+RUN npm prune --omit=dev
 
-FROM base AS prod
+FROM node:24-alpine3.23 AS prod
 
 ENV NODE_ENV=production
 
-COPY --from=build $DIR/package.json ./
-COPY --from=build $DIR/pnpm-lock.yaml ./
-COPY --from=build $DIR/node_modules ./node_modules
-COPY --from=build $DIR/dist ./dist
+COPY --from=build /app/package.json ./
+COPY --from=build /app/package-lock.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
 
 EXPOSE 3000
 CMD [ "node", "dist/main.js" ]
